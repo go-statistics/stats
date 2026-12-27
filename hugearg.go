@@ -54,6 +54,16 @@ func (s fStd) ratio(x float64) dd.DD {
 	return dd.DivF(dd.Div(dd.F(s.n), dd.F(s.m)), x)
 }
 
+// farLogPDF is the log density written in r = n/(m·x), exact for every x:
+// (n/2) log(n/(m·x)) - ((m+n)/2) log(1+r) - log B(m/2, n/2) - log x.
+func (s fStd) farLogPDF(x float64) float64 {
+	r := s.ratio(x)
+	lx := dd.Log(x)
+	lr := dd.Sub(dd.Sub(dd.Log(s.n), dd.Log(s.m)), lx)
+	l := dd.Sub(dd.MulF(lr, s.n/2), dd.MulF(log1pDD(r), s.m/2+s.n/2))
+	return dd.Sub(dd.AddF(l, -special.LogBeta(s.m/2, s.n/2)), lx).Float()
+}
+
 // farLogSF returns the leading term of the log upper tail,
 // I_w(n/2, m/2) = w^(n/2)/((n/2) B) to relative order (m+n)·w; ok is false
 // where that order is not below the rounding.

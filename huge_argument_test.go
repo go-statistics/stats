@@ -134,6 +134,10 @@ func TestHugeArgumentEdges(t *testing.T) {
 	}
 	// n/m overflows while n/x/m does not.
 	wantULP(t, "F ratio", 1e20, fStd{m: 1e-10, n: 1e300}.ratio(1e20).Hi, 1e290)
+	// n/(m·x) = 4e-318 is subnormal; the density needs its logarithm.
+	m, n, x := 1e10, 4.0, 1e308
+	want := n/2*math.Log(n/m) - special.LogBeta(m/2, n/2) - (n/2+1)*math.Log(x)
+	wantULP(t, "F LogPDF subnormal ratio", x, F{Dfn: m, Dfd: n, Scale: 1}.LogPDF(x), want)
 	// (m+n)·n/(m·x) = 0.1: the leading term of the upper tail is not enough.
 	if l, ok := (fStd{m: 1, n: 1e150}).farLogSF(1e301); ok {
 		t.Errorf("farLogSF = %g, want none", l)
