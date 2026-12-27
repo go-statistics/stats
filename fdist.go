@@ -38,6 +38,11 @@ func (s fStd) support() (lo, hi float64) { return 0, math.Inf(1) }
 func (s fStd) args(x float64) (z, w dd.DD) {
 	vh, vl := dd.TwoProd(s.m, x)
 	v := dd.DD{Hi: vh, Lo: vl}
+	if !(vh+s.n < fBig) {
+		r := s.ratio(x)
+		den := dd.AddF(r, 1)
+		return dd.Div(dd.F(1), den), dd.Div(r, den)
+	}
 	den := dd.AddF(v, s.n)
 	return dd.Div(v, den), dd.Div(dd.F(s.n), den)
 }
@@ -73,6 +78,9 @@ func (s fStd) logpdf(x float64) float64 {
 	if x == 0 {
 		return math.Log(s.pdf(0))
 	}
+	if s.m*x > fBig { // w = n/(m x) may be subnormal or zero
+		return s.farLogPDF(x)
+	}
 	z, w := s.args(x)
 	l := betaLogDensity(s.m/2, s.n/2, z, w)
 	return dd.Add(l, dd.Sub(dd.Add(logDD(z), logDD(w)), dd.Log(x))).Float()
@@ -95,7 +103,14 @@ func (s fStd) sf(x float64) float64 {
 }
 
 func (s fStd) logcdf(x float64) float64 { return logPQ(s.cdf(x), s.sf(x)) }
-func (s fStd) logsf(x float64) float64  { return logPQ(s.sf(x), s.cdf(x)) }
+func (s fStd) logsf(x float64) float64 {
+	if s.m*x > fBig {
+		if l, ok := s.farLogSF(x); ok {
+			return l
+		}
+	}
+	return logPQ(s.sf(x), s.cdf(x))
+}
 
 // fromBeta returns x with z = v/(n+v) and w = 1-z: x = n·z/(m·w).
 func (s fStd) fromBeta(z, w float64) float64 {

@@ -74,6 +74,8 @@ func (cauchyStd) logsf(x float64) float64  { return logPair(cauchyCDF(-x), cauch
 // the next term of the cotangent, πp/3, is far below the rounding.
 func cauchyLower(p float64) float64 {
 	switch {
+	case math.IsInf(invPiDD.Hi/p, 1): // the double-double would give Inf-Inf
+		return math.Inf(-1)
 	case p < 0x1p-500:
 		return -dd.DivF(invPiDD, p).Float()
 	case p <= 0.25:

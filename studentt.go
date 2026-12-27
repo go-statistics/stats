@@ -38,10 +38,15 @@ func tConst(nu float64) dd.DD {
 
 // tLogKernel returns -(ν+1)/2 · log(1 + t²/ν) as a double-double.
 func tLogKernel(t, nu float64) dd.DD {
-	t2h, t2l := dd.TwoProd(t, t)
-	u := dd.DivF(dd.DD{Hi: t2h, Lo: t2l}, nu)
+	var l dd.DD
+	if math.Abs(t) > tBig {
+		l = log1pSquare(t, nu)
+	} else {
+		t2h, t2l := dd.TwoProd(t, t)
+		l = log1pDD(dd.DivF(dd.DD{Hi: t2h, Lo: t2l}, nu))
+	}
 	nh, nl := dd.TwoSum(nu, 1)
-	return dd.Neg(dd.Mul(log1pDD(u), dd.DD{Hi: nh * 0.5, Lo: nl * 0.5}))
+	return dd.Neg(dd.Mul(l, dd.DD{Hi: nh * 0.5, Lo: nl * 0.5}))
 }
 
 func (s tStd) pdf(t float64) float64 {
@@ -78,11 +83,22 @@ func (s tStd) logpdf(t float64) float64 {
 // rounded.
 func (s tStd) tail(t float64) float64 {
 	nu := s.df
+	var z, w dd.DD // t²/(ν+t²) and ν/(ν+t²)
 	h, l := dd.TwoProd(t, t)
-	t2 := dd.DD{Hi: h, Lo: l}
-	den := dd.AddF(t2, nu)
-	z := dd.Div(t2, den)       // t²/(ν+t²)
-	w := dd.Div(dd.F(nu), den) // ν/(ν+t²)
+	if math.Abs(t) > tBig {
+		r := tRatio(t, nu)
+		if r > rBig {
+			return expDD(tLogFarTail(t, nu))
+		}
+		u := dd.F(r * r)
+		den := dd.AddF(u, 1)
+		z, w = dd.Div(u, den), dd.Div(dd.F(1), den)
+	} else {
+		t2 := dd.DD{Hi: h, Lo: l}
+		den := dd.AddF(t2, nu)
+		z = dd.Div(t2, den)
+		w = dd.Div(dd.F(nu), den)
+	}
 	if nu > 2*h {
 		return ibeta(0.5, nu/2, z, w, true) / 2
 	}
@@ -107,6 +123,9 @@ func (s tStd) logcdf(t float64) float64 {
 	}
 	if t > 0 {
 		return math.Log1p(-s.tail(t))
+	}
+	if math.Abs(t) > rBig && tRatio(t, s.df) > rBig {
+		return tLogFarTail(t, s.df).Float()
 	}
 	return math.Log(s.tail(t))
 }
