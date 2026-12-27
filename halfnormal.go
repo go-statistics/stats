@@ -39,6 +39,9 @@ func (halfnormStd) pdf(x float64) float64 {
 }
 
 func (halfnormStd) logpdf(x float64) float64 {
+	if x > rayleighBig && x < halfSqOverflow {
+		return negHalfSq(x).Hi
+	}
 	if x > rayleighBig {
 		return math.Inf(-1)
 	}
@@ -81,7 +84,11 @@ func (halfnormStd) logsf(x float64) float64 {
 	case x < 37:
 		return dd.Log(2 * special.Ndtr(-x)).Float()
 	}
-	return dd.AddF(ln2DD, special.LogNdtr(-x)).Float()
+	l := special.LogNdtr(-x)
+	if math.IsInf(l, -1) {
+		return l
+	}
+	return dd.AddF(ln2DD, l).Float()
 }
 
 // halfnormLower is the quantile of p <= 1/2, √2·erfinv(p).

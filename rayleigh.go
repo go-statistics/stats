@@ -30,8 +30,12 @@ type rayleighStd struct{}
 func (rayleighStd) valid() bool             { return true }
 func (rayleighStd) support() (a, b float64) { return 0, math.Inf(1) }
 
-// big is where x² overflows.
+// big is where x²/2 is near the overflow (it is above MaxFloat64 from
+// 1.8961e154).
 const rayleighBig = 1e154
+
+// halfSqOverflow is above the last x whose x²/2 is finite.
+const halfSqOverflow = 1.9e154
 
 func (rayleighStd) pdf(x float64) float64 {
 	if x > rayleighBig {
@@ -41,6 +45,9 @@ func (rayleighStd) pdf(x float64) float64 {
 }
 
 func (rayleighStd) logpdf(x float64) float64 {
+	if x > rayleighBig && x < halfSqOverflow { // log x is below the rounding of x²/2
+		return negHalfSq(x).Hi
+	}
 	if x > rayleighBig {
 		return math.Inf(-1)
 	}
@@ -82,6 +89,8 @@ func (rayleighStd) logcdf(x float64) float64 {
 
 func (rayleighStd) logsf(x float64) float64 {
 	switch {
+	case x > rayleighBig && x < halfSqOverflow:
+		return negHalfSq(x).Hi
 	case x > rayleighBig:
 		return math.Inf(-1)
 	case x < rayleighTiny:

@@ -23,6 +23,9 @@ func halfSquare(x float64) dd.DD {
 // negHalfSq returns -x²/2 as an exact double-double (barring underflow).
 func negHalfSq(x float64) dd.DD {
 	h, l := dd.TwoProd(x, x)
+	if math.IsInf(h, 0) { // x² overflows, x²/2 may not
+		return dd.DD{Hi: -(0.5 * x) * x}
+	}
 	return dd.DD{Hi: -0.5 * h, Lo: -0.5 * l}
 }
 
