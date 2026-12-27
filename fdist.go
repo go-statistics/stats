@@ -78,9 +78,6 @@ func (s fStd) logpdf(x float64) float64 {
 	if x == 0 {
 		return math.Log(s.pdf(0))
 	}
-	if s.m*x > fBig {
-		return s.farLogPDF(x)
-	}
 	z, w := s.args(x)
 	l := betaLogDensity(s.m/2, s.n/2, z, w)
 	return dd.Add(l, dd.Sub(dd.Add(logDD(z), logDD(w)), dd.Log(x))).Float()

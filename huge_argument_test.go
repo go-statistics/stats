@@ -125,6 +125,21 @@ func TestCauchyQuantileOfSubnormal(t *testing.T) {
 	}
 }
 
+// The parameters at the edges of the far-argument forms.
+func TestHugeArgumentEdges(t *testing.T) {
+	// (ν/2) log(ν/t²) overflows: the tail is below every float64.
+	s := StudentT{Df: 1e306, Scale: 1}
+	if v := s.LogSF(1e307); !math.IsInf(v, -1) {
+		t.Errorf("LogSF = %g, want -Inf", v)
+	}
+	// n/m overflows while n/x/m does not.
+	wantULP(t, "F ratio", 1e20, fStd{m: 1e-10, n: 1e300}.ratio(1e20).Hi, 1e290)
+	// (m+n)·n/(m·x) = 0.1: the leading term of the upper tail is not enough.
+	if l, ok := (fStd{m: 1, n: 1e150}).farLogSF(1e301); ok {
+		t.Errorf("farLogSF = %g, want none", l)
+	}
+}
+
 func FuzzHugeArgument(f *testing.F) {
 	f.Add(1e155, 5.0, 9.0)
 	f.Add(math.MaxFloat64, 0.01, 1e300)
